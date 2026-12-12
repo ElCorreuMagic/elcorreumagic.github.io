@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ca"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Joc de cartes · El Correu Màgic</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--cw:clamp(58px,9.2vw,108px);--gold:#d4af37;--wine:#5a0f1e;--bg:#140a1f}
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;background:radial-gradient(ellipse at top,#2b1745,var(--bg) 70%);color:#f3e6c4;font-family:'Cinzel',Georgia,serif}
+button{font:inherit;cursor:pointer;color:#f3e6c4;background:linear-gradient(#7a1a2e,var(--wine));border:1px solid var(--gold);border-radius:8px;padding:.6em 1.2em}
+button:disabled{opacity:.45;cursor:not-allowed}
+#auth,#menu,.screen{display:none;flex-direction:column;align-items:center;gap:12px;padding:8vh 16px}#menu{display:none;flex-direction:column;align-items:center;gap:12px;padding:8vh 16px}
+input{font:inherit;padding:.6em;border-radius:8px;border:1px solid var(--gold);background:#0007;color:#f3e6c4;width:min(320px,90vw);text-align:center}.grid{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;--cw:clamp(90px,14vw,150px)}#authMsg{color:#ff9d9d;min-height:1.2em;text-align:center}#auth h1,#menu h1{color:var(--gold);text-align:center;margin:0 0 12px}
+#auth button,.screen button,#menu button{width:min(320px,90vw)}
+#game{display:none;flex-direction:column;gap:6px;padding:8px;min-height:100dvh;max-width:1200px;margin:auto}
+.row{display:flex;gap:6px;overflow-x:auto;min-height:calc(var(--cw)*1.4);align-items:center;justify-content:center;padding:4px}
+.card{position:relative;flex:0 0 var(--cw);width:var(--cw);aspect-ratio:675/900;border-radius:6px;transition:transform .15s,filter .15s}
+.card img,.back{width:100%;height:100%;display:block;border-radius:6px}
+.back{background:repeating-linear-gradient(45deg,#3a0a16,#3a0a16 8px,#52101f 8px,#52101f 16px);border:2px solid var(--gold);display:flex;align-items:center;justify-content:center;font-size:9px;text-align:center;color:var(--gold)}
+.hp{position:absolute;left:84.4%;top:88.3%;width:19%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(#2e8b3d,#14501e);border:2px solid var(--gold);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:calc(var(--cw)*.17)}
+.hp.hurt{background:radial-gradient(#c0392b,#6e1a12)}
+.badge{position:absolute;top:2px;right:2px;font-size:calc(var(--cw)*.2);text-shadow:0 0 4px #000}
+.tired{filter:grayscale(.7) brightness(.65)}
+.ready{box-shadow:0 0 12px 3px var(--gold);cursor:pointer}
+.sel{transform:translateY(-8px);box-shadow:0 0 16px 5px #fff}
+.target{box-shadow:0 0 14px 4px #ff4d4d;cursor:crosshair}
+.playable{cursor:pointer;box-shadow:0 0 10px 2px #6fd0ff}
+.hand .card:hover{transform:translateY(-10px)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;background:#0006;border:1px solid #d4af3755;border-radius:10px;flex-wrap:wrap}
+.face{padding:4px 10px;border-radius:8px}
+.face.target{background:#7a1a1a}
+#log{font-size:12px;max-height:5.2em;overflow:auto;opacity:.85;padding:0 6px}
+#toast{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:#000c;padding:8px 14px;border-radius:8px;opacity:0;transition:.3s;pointer-events:none}
+#end{position:fixed;inset:0;background:#000b;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-size:clamp(22px,5vw,40px);color:var(--gold)}
+</style></head><body>
+<div id="auth"><h1>El Correu Màgic<br>Joc de cartes</h1>
+<input id="u" placeholder="Nom d'usuari" autocomplete="username" maxlength="20">
+<input id="pw" placeholder="Contrasenya (6 xifres)" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password">
+<button id="login">Entrar</button><button id="signup">Crear compte</button><div id="authMsg"></div></div>
+<div id="menu"><h1>El Correu Màgic<br>Joc de cartes</h1><div id="who"></div>
+<button id="play">Jugar</button><button id="collBtn">Col·lecció</button><button id="packBtn">Sobres</button><button id="deckBtn" disabled></button><button id="logout">Tancar sessió</button></div>
+<div class="screen" id="coll"><h1>Col·lecció</h1><div class="grid" id="collGrid"></div><button class="back">← Menú</button></div>
+<div class="screen" id="packs"><h1>Sobres</h1><div id="packInfo"></div><div><button id="buyPack">Comprar sobre</button> <button id="openPack">Obrir sobre</button></div><div class="grid" id="packRes"></div><button class="back">← Menú</button></div>
+<div id="game">
+ <div class="bar"><span id="aiInfo" class="face"></span><span id="aiHand"></span></div>
+ <div class="row" id="aiBoard"></div>
+ <div id="log"></div>
+ <div class="row" id="meBoard"></div>
+ <div class="bar"><span id="meInfo"></span><span><button id="cancel" hidden>Cancel·lar</button> <button id="endBtn">Acabar torn</button> <button id="giveUp">Rendir-se</button></span></div>
+ <div class="row hand" id="meHand"></div>
+</div>
+<div id="toast"></div>
+<div id="end"><div id="endMsg"></div><button id="again">Tornar al menú</button></div>
+<script type="module">
+import {CONFIG} from './js/config.js';
+import {DEFAULT_DECK,expandDeck} from './js/cards.js';
+import {createGame,playCard,attack,endTurn,surrender,getPlayInfo,canAttack,attackTargets,def,isGuardian} from './js/engine.js';
+import {aiNextAction} from './js/ai.js';
+import * as API from './js/api.js';
+const $=id=>document.getElementById(id);
+let s,sel=null,pend=null,busy=false,profile=null,matchId=null,reported=false,types=0;
+const src=c=>CONFIG.cardImageDir+c.cardId+'.'+CONFIG.cardImageExt;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function toast(t){const e=$('toast');e.textContent=t;e.style.opacity=1;setTimeout(()=>e.style.opacity=0,1800)}
+function cardEl(c,{board=false,cls=''}={}){
+  const d=def(c),e=document.createElement('div');e.className='card '+cls;e.title=`${d.name} — ${d.text}`;
+  e.innerHTML=`<img src="${src(c)}" alt="${d.name}" draggable="false">`;
+  if(board){const h=document.createElement('div');h.className='hp'+(c.health<d.health?' hurt':'');h.textContent=c.health;e.append(h);
+    const b=[c.exhausted?'💤':'',isGuardian(c)?'🛡':'',c.shield&&!c.silenced?'✨':'',c.silenced?'🔇':''].join('');
+    if(b){const x=document.createElement('span');x.className='badge';x.textContent=b;e.append(x)}
+    if(c.exhausted)e.classList.add('tired')}
+  return e}
+function backEl(){const e=document.createElement('div');e.className='card';
+  e.innerHTML=CONFIG.cardBackImage?`<img src="${CONFIG.cardBackImage}" alt="Dors">`:'<div class="back">DORS<br>pendent</div>';return e}
+function render(){
+  const me=s.players[0],ai=s.players[1],myTurn=s.turn===0&&s.winner===null&&!busy;
+  $('aiInfo').textContent=`IA ❤ ${ai.life} · 💎 ${ai.mana}/${ai.maxMana}`;
+  $('meInfo').textContent=`Tu ❤ ${me.life} · 💎 ${me.mana}/${me.maxMana} · Mall: ${me.deck.length}`;
+  $('aiInfo').className='face'+(sel&&myTurn?' target':'');
+  const ah=$('aiHand');ah.replaceChildren();for(let i=0;i<ai.hand.length;i++)ah.append(backEl()),ah.lastChild.style.cssText='display:inline-block;width:22px;margin-right:2px;vertical-align:middle';
+  const ab=$('aiBoard');ab.replaceChildren();
+  const opts=sel?attackTargets(s,0).chars:[];
+  ai.board.forEach(c=>{const e=cardEl(c,{board:true});
+    if(myTurn&&((pend&&pend.targets.includes(c.uid))||opts.includes(c.uid)))e.classList.add('target');
+    e.onclick=()=>click(c,'ai');ab.append(e)});
+  const mb=$('meBoard');mb.replaceChildren();
+  me.board.forEach(c=>{const e=cardEl(c,{board:true});
+    if(myTurn&&pend&&pend.targets.includes(c.uid))e.classList.add('target');
+    else if(myTurn&&!pend&&canAttack(c))e.classList.add('ready');
+    if(sel===c.uid)e.classList.add('sel');
+    e.onclick=()=>click(c,'me');mb.append(e)});
+  const mh=$('meHand');mh.replaceChildren();
+  me.hand.forEach((c,i)=>{const e=cardEl(c);if(myTurn&&getPlayInfo(s,0,i).ok)e.classList.add('playable');e.onclick=()=>handClick(i);mh.append(e)});
+  $('log').innerHTML=s.log.slice(-6).map(l=>'• '+l).join('<br>');$('log').scrollTop=1e5;
+  $('endBtn').disabled=!myTurn;$('cancel').hidden=!(sel||pend);
+  if(s.winner!==null){if(!reported){reported=true;const won=s.winner===0;API.finishMatch(matchId,won).then(p=>{const g=p.points-profile.points;profile=p;if(won)$('endMsg').textContent+=` (+${g} punts)`}).catch(e=>toast(e.message))}$('endMsg').textContent=s.winner===0?'🏆 Has guanyat!':'💀 Has perdut';$('end').style.display='flex'}
+}
+function run(f){try{f()}catch(e){toast(e.message)}sel=null;pend=null;render()}
+function handClick(i){
+  if(s.turn!==0||busy||s.winner!==null)return;
+  const info=getPlayInfo(s,0,i);if(!info.ok)return toast(info.reason);
+  if(info.targets&&info.targets.length){pend={i,targets:info.targets};sel=null;toast('Tria un objectiu');return render()}
+  run(()=>playCard(s,0,i,null))}
+function click(c,side){
+  if(s.turn!==0||busy||s.winner!==null)return;
+  if(pend&&pend.targets.includes(c.uid)){const p=pend;return run(()=>playCard(s,0,p.i,c.uid))}
+  if(side==='me'&&!pend){if(canAttack(c)){sel=c.uid;render()}else toast(c.fresh?'Acabat de jugar: no pot atacar':'Cansat');return}
+  if(side==='ai'&&sel){const u=sel;run(()=>attack(s,0,u,c.uid))}}
+$('aiInfo').onclick=()=>{if(sel&&s.turn===0){const u=sel;run(()=>attack(s,0,u,'player'))}};
+$('cancel').onclick=()=>{sel=null;pend=null;render()};
+$('endBtn').onclick=async()=>{sel=null;pend=null;endTurn(s,0);render();await aiTurn()};
+$('giveUp').onclick=()=>{if(s.winner===null&&confirm('Segur que et vols rendir?')){surrender(s,0);render()}};
+const show=id=>['auth','menu','game','coll','packs'].forEach(x=>$(x).style.display=x===id?'flex':'none');
+$('again').onclick=async()=>{$('end').style.display='none';await refresh();show('menu')};
+document.querySelectorAll('.back').forEach(b=>b.onclick=async()=>{await refresh();show('menu')});
+async function refresh(){profile=await API.loadProfile();const c=await API.loadCollection();types=c.length;const n=await API.loadPacks();
+  $('who').textContent=`${profile.username} · ⭐ ${profile.points} punts · ${profile.wins}V/${profile.losses}D · Sobres: ${n}`;
+  $('deckBtn').textContent=types>=CONFIG.deckBuilderUnlockTypes?'Creació de malls (aviat)':`🔒 Creació de malls (${types}/${CONFIG.deckBuilderUnlockTypes} tipus)`;return{c,n}}
+async function enter(){try{await refresh();show('menu')}catch(e){$('authMsg').textContent=e.message}}
+async function auth(f){$('authMsg').textContent='';try{await f($('u').value,$('pw').value);await enter()}catch(e){$('authMsg').textContent=e.message}}
+$('login').onclick=()=>auth(API.signIn);$('signup').onclick=()=>auth(API.signUp);
+$('logout').onclick=async()=>{await API.signOut();$('pw').value='';show('auth')};
+API.getSession().then(x=>x?enter():show('auth'));
+$('collBtn').onclick=async()=>{const{c}=await refresh();const g=$('collGrid');g.replaceChildren();
+  c.forEach(r=>{const e=cardEl({cardId:r.card_id});const b=document.createElement('span');b.className='badge';b.textContent='×'+r.copies;b.style.cssText='background:#000a;padding:2px 6px;border-radius:8px';e.append(b);g.append(e)});show('coll')};
+async function packsView(){const{n}=await refresh();$('packInfo').textContent=`Punts: ${profile.points} · Sobres disponibles: ${n} · Preu d'un sobre: ${CONFIG.rewards.packCost} punts`;show('packs')}
+$('packBtn').onclick=packsView;
+$('buyPack').onclick=async()=>{try{await API.buyPack()}catch(e){toast(e.message)}packsView()};
+$('openPack').onclick=async()=>{try{const ids=await API.openPack();$('packRes').replaceChildren(...ids.map(id=>cardEl({cardId:id})))}catch(e){toast(e.message)}packsView()};
+async function aiTurn(){
+  busy=true;render();
+  while(s.winner===null&&s.turn===1){await sleep(700);
+    const a=aiNextAction(s,1);
+    if(a.type==='play')playCard(s,1,a.handIdx,a.target);else if(a.type==='attack')attack(s,1,a.uid,a.target);else endTurn(s,1);
+    render()}
+  busy=false;render()}
+$('play').onclick=async()=>{try{matchId=await API.startMatch()}catch(e){return toast(e.message)}reported=false;s=createGame(expandDeck(DEFAULT_DECK),expandDeck(DEFAULT_DECK));sel=pend=null;busy=false;
+  show('game');render()};
+</script></body></html>
